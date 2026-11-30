@@ -636,8 +636,8 @@ class ParserXrefTest extends TestCase
     {
         $bytes = [];
         foreach ([0, 1, 2] as $field) {
-            $value = $entry[$field] ?? 0;
-            $fieldWidth = $width[$field] ?? 0;
+            $value = $entry[$field];
+            $fieldWidth = $width[$field];
             for ($byte = $fieldWidth - 1; $byte >= 0; --$byte) {
                 $bytes[] = ($value >> ($byte * 8)) & 0xff;
             }
