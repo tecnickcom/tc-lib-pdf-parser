@@ -3,7 +3,6 @@
 /**
  * TestCase.php
  *
- * @since     2011-05-23
  * @category  Library
  * @package   PdfParser
  * @author    Nicola Asuni <info@tecnick.com>
