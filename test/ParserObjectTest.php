@@ -196,8 +196,9 @@ class ParserObjectTest extends TestCase
         $warnings = $parser->getLimitWarnings();
 
         $this->assertCount(1, $warnings);
-        $this->assertStringContainsString('indirect object resolution depth limit (4)', $warnings[0] ?? '');
-        $this->assertStringContainsString('first at object ', $warnings[0] ?? '');
+        $warning = $warnings[0] ?? '';
+        $this->assertStringContainsString('indirect object resolution depth limit (4)', $warning);
+        $this->assertStringContainsString('first at object ', $warning);
     }
 
     /**
