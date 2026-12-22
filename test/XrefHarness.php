@@ -154,6 +154,7 @@ class XrefHarness extends Xref
     /**
      * @return array<int, RawObjectArray>
      */
+    #[\Override]
     protected function getIndirectObject(string $obj_ref, int $offset = 0, bool $decoding = true): array
     {
         $unused = [$obj_ref, $offset, $decoding];
@@ -165,6 +166,7 @@ class XrefHarness extends Xref
     /**
      * @return RawObjectArray
      */
+    #[\Override]
     protected function getRawObject(int $offset = 0): array
     {
         if ($this->stubRawObject !== null) {

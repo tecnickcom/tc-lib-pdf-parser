@@ -27,7 +27,7 @@ class ParserDepthHarness extends Parser
     /**
      * Lowered limit, so the guard can be exercised with a small document.
      */
-    protected const MAX_RESOLUTION_DEPTH = 8;
+    protected const int MAX_RESOLUTION_DEPTH = 8;
 
     /**
      * Deepest nesting of getIndirectObject() observed so far.
@@ -64,6 +64,7 @@ class ParserDepthHarness extends Parser
      *
      * @throws \Com\Tecnick\Pdf\Parser\Exception
      */
+    #[\Override]
     protected function getIndirectObject(string $obj_ref, int $offset = 0, bool $decoding = true): array
     {
         ++$this->depth;

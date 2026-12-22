@@ -515,6 +515,7 @@ class ParserProcessingTest extends TestCase
             /**
              * @return array<int, RawObjectArray>
              */
+            #[\Override]
             protected function getIndirectObject(string $obj_ref, int $offset = 0, bool $decoding = true): array
             {
                 $this->calls[] = [$obj_ref, $offset, $decoding];
@@ -592,6 +593,7 @@ class ParserProcessingTest extends TestCase
     public function testParseSkipsObjectAlreadyInjectedDuringIteration(): void
     {
         $parser = new class() extends ParserHarness {
+            #[\Override]
             protected function getIndirectObject(string $obj_ref, int $offset = 0, bool $decoding = true): array
             {
                 $obj = parent::getIndirectObject($obj_ref, $offset, $decoding);

@@ -273,6 +273,7 @@ class ParserHarness extends Parser
      *        'xref': array<string, int|string>,
      *    }
      */
+    #[\Override]
     protected function getXrefData(int $offset = 0, array $xref = []): array
     {
         $unused = [$offset, $xref];
@@ -284,6 +285,7 @@ class ParserHarness extends Parser
     /**
      * @return array<int, RawObjectArray>
      */
+    #[\Override]
     protected function getIndirectObject(string $obj_ref, int $offset = 0, bool $decoding = true): array
     {
         if ($this->useParentIndirect) {
@@ -298,6 +300,7 @@ class ParserHarness extends Parser
     /**
      * @return RawObjectArray
      */
+    #[\Override]
     protected function getRawObject(int $offset = 0): array
     {
         if ($this->useParentRawObject) {

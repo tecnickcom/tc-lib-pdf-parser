@@ -569,6 +569,7 @@ class XrefTest extends TestCase
         $parser = new class() extends XrefHarness {
             public int $capturedOffset = -1;
 
+            #[\Override]
             protected function getXrefData(int $offset = 0, array $xref = []): array
             {
                 $this->capturedOffset = $offset;
@@ -656,6 +657,7 @@ class XrefTest extends TestCase
         $parser = new class() extends XrefHarness {
             public int $capturedOffset = -1;
 
+            #[\Override]
             protected function getXrefData(int $offset = 0, array $xref = []): array
             {
                 $this->capturedOffset = $offset;
