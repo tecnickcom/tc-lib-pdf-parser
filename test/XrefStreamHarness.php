@@ -35,27 +35,6 @@ class XrefStreamHarness extends XrefStream
      *        },
      *        'xref': array<string, int|string>,
      *    } $xref
-     * @param array<int, int>             $objNumbers
-     * @param array<int, array<int, int>> $sdata
-     *
-     * @throws \Com\Tecnick\Pdf\Parser\Exception
-     */
-    public function processObjIndexesMapPublic(array &$xref, array $objNumbers, array $sdata): void
-    {
-        $this->processObjIndexesMap($xref, $objNumbers, $sdata);
-    }
-
-    /**
-     * @param array{
-     *        'trailer': array{
-     *            'encrypt'?: string,
-     *            'id': array<int, string>,
-     *            'info': string,
-     *            'root': string,
-     *            'size': int,
-     *        },
-     *        'xref': array<string, int|string>,
-     *    } $xref
      * @param array<int, int> $sdatum
      *
      * @throws \Com\Tecnick\Pdf\Parser\Exception
@@ -75,16 +54,6 @@ class XrefStreamHarness extends XrefStream
     public function parseXrefIndexSectionsPublic(?array $indexObj): array
     {
         return $this->parseXrefIndexSections($indexObj);
-    }
-
-    /**
-     * @param array<int, array{0:int, 1:int}> $indexSections
-     *
-     * @return array<int, int>
-     */
-    public function buildXrefObjectNumbersPublic(array $indexSections): array
-    {
-        return $this->buildXrefObjectNumbers($indexSections);
     }
 
     /** @param RawObjectArray|null $next */

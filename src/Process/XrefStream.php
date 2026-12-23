@@ -104,35 +104,6 @@ abstract class XrefStream extends \Com\Tecnick\Pdf\Parser\Process\RawObject
     }
 
     /**
-     * Process object indexes using explicit object numbers.
-     *
-     * @param XrefData                    $xref       XREF data.
-     * @param array<int, int>             $objNumbers Object number of each row.
-     * @param array<int, array<int, int>> $sdata      Decoded entry values.
-     *
-     * @throws \Com\Tecnick\Pdf\Parser\Exception
-     */
-    protected function processObjIndexesMap(array &$xref, array $objNumbers, array $sdata): void
-    {
-        $objCount = \count($objNumbers);
-        $rowCount = \count($sdata);
-        if ($rowCount !== $objCount) {
-            throw new PPException(
-                'Invalid xref stream row count: expected ' . $objCount . ' rows from Index, got ' . $rowCount,
-            );
-        }
-
-        foreach ($objNumbers as $idx => $objNum) {
-            $row = $sdata[$idx] ?? null;
-            if (!\is_array($row)) {
-                throw new PPException('Invalid xref stream row at index ' . $idx);
-            }
-
-            $this->processSingleObjIndex($xref, $objNum, $row);
-        }
-    }
-
-    /**
      * Process a single xref stream row.
      *
      * @param XrefData        $xref   XREF data.
@@ -314,28 +285,6 @@ abstract class XrefStream extends \Com\Tecnick\Pdf\Parser\Process\RawObject
         }
 
         return $sections;
-    }
-
-    /**
-     * Build the full object-number map for decoded xref stream rows.
-     *
-     * @param array<int, array{0:int, 1:int}> $indexSections Normalized Index sections.
-     *
-     * @return array<int, int> Object number of each row.
-     */
-    protected function buildXrefObjectNumbers(array $indexSections): array
-    {
-        $objNumbers = [];
-        foreach ($indexSections as $section) {
-            $startObj = $section[0];
-            $count = $section[1];
-            $limit = $startObj + $count;
-            for ($objNum = $startObj; $objNum < $limit; ++$objNum) {
-                $objNumbers[] = $objNum;
-            }
-        }
-
-        return $objNumbers;
     }
 
     /**

@@ -43,7 +43,9 @@ class XrefTest extends TestCase
         ];
 
         $parser = new XrefStreamHarness();
-        $parser->processObjIndexesMapPublic($xref, [3, 4, 5], $sdata);
+        foreach ($sdata as $idx => $row) {
+            $parser->processSingleObjIndexPublic($xref, 3 + $idx, $row);
+        }
 
         $this->assertSame(42, $xref['xref']['3_0'] ?? null);
         $this->assertSame('7_0_4', $xref['xref']['4_0'] ?? null);
@@ -356,7 +358,7 @@ class XrefTest extends TestCase
             'xref' => [],
         ];
         $parser = new XrefStreamHarness();
-        $parser->processObjIndexesMapPublic($xref, [9], [[9, 1, 2]]);
+        $parser->processSingleObjIndexPublic($xref, 9, [9, 1, 2]);
 
         $this->assertSame([], $xref['xref']);
     }
@@ -669,27 +671,6 @@ class XrefTest extends TestCase
 
         $this->assertSame(77, $parser->getPrevXrefPublic());
         $this->assertCount(1, $xref['xref']);
-    }
-
-    /**
-     * @throws \Com\Tecnick\Pdf\Parser\Exception
-     */
-    public function testProcessObjIndexesMapRejectsSparseRowLookup(): void
-    {
-        $parser = new XrefStreamHarness();
-        $xref = [
-            'trailer' => [
-                'id' => [],
-                'info' => '',
-                'root' => '',
-                'size' => 0,
-            ],
-            'xref' => [],
-        ];
-
-        $this->expectException(PPException::class);
-        $this->expectExceptionMessageContains('Invalid xref stream row at index 2');
-        $parser->processObjIndexesMapPublic($xref, [2 => 10], [[1, 20, 0]]);
     }
 
     /**

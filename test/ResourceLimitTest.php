@@ -146,6 +146,27 @@ class ResourceLimitTest extends TestCase
     }
 
     /**
+     * Rows decoded in several batches keep their object numbers.
+     *
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    public function testXrefStreamSectionsLargerThanABatchAreNumbered(): void
+    {
+        $rows = '';
+        for ($idx = 0; $idx < 9001; ++$idx) {
+            $rows .= \pack('CN', 1, 1_000_000 + $idx);
+        }
+
+        $document = $this->buildXrefStreamPdf("%PDF-1.7\n", $rows, '/Size 9999/W[1 4 0]/Index[1 9000 9500 1]');
+        $entries = (new Parser())->parse($document)[0]['xref'];
+
+        $this->assertCount(9001, $entries);
+        $this->assertSame(1_000_000, $entries['1_0'] ?? null);
+        $this->assertSame(1_008_999, $entries['9000_0'] ?? null);
+        $this->assertSame(1_009_000, $entries['9500_0'] ?? null);
+    }
+
+    /**
      * A /Prev of 0 means that there is no previous section.
      *
      * @throws \Com\Tecnick\Pdf\Parser\Exception

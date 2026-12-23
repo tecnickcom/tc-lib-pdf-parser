@@ -558,6 +558,40 @@ abstract class Xref extends \Com\Tecnick\Pdf\Parser\Process\XrefStream
     }
 
     /**
+     * Decode the rows of a cross-reference stream and store their entries.
+     *
+     * @param XrefData                        $xref          XREF data.
+     * @param string                          $streamData    Decoded stream payload.
+     * @param int                             $rowlen        Number of bytes per row.
+     * @param array<int, int>                 $wbt           Field widths in bytes.
+     * @param array<int, array{0:int, 1:int}> $indexSections Normalized Index sections.
+     *
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    protected function storeXrefStreamRows(
+        array &$xref,
+        string $streamData,
+        int $rowlen,
+        array $wbt,
+        array $indexSections,
+    ): void {
+        $pos = 0;
+        foreach ($indexSections as [$objNum, $left]) {
+            while ($left > 0) {
+                $take = \min($left, static::XREF_ROW_BATCH);
+                $rows = $this->decodeXrefStreamRows(\substr($streamData, $pos, $take * $rowlen), $rowlen, $wbt);
+                foreach ($rows as $row) {
+                    $this->processSingleObjIndex($xref, $objNum, $row);
+                    ++$objNum;
+                }
+
+                $pos += $take * $rowlen;
+                $left -= $take;
+            }
+        }
+    }
+
+    /**
      * Decode the PDF trailer dictionary data.
      *
      * @param XrefDataPartial $xref         Previous xref array (if any), updated with the trailer.
@@ -713,9 +747,7 @@ abstract class Xref extends \Com\Tecnick\Pdf\Parser\Process\XrefStream
 
             // reject a declared coverage the stream cannot hold before allocating for it
             $this->assertXrefStreamCoverage($streamData, $rowlen, $index_sections, $entryWidth);
-            $sdata = $this->decodeXrefStreamRows($streamData, $rowlen, $wbt);
-            $objNumbers = $this->buildXrefObjectNumbers($index_sections);
-            $this->processObjIndexesMap($xref, $objNumbers, $sdata);
+            $this->storeXrefStreamRows($xref, $streamData, $rowlen, $wbt, $index_sections);
         }
 
         // end decoding data
