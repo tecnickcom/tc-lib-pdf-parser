@@ -1338,10 +1338,27 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
      */
     protected function getDecodedStream(array $filters, string $stream, array $params = []): array
     {
+        $cap = $this->maxStreamSize;
+        $memoryBound = false;
+        $left = $this->budget?->memoryLeft();
+        if ($left !== null) {
+            // the filter layer needs up to twice the decoded size while it runs
+            $left = \max(1, \intdiv($left, 2));
+            $memoryBound = $cap <= 0 || $left < $cap;
+            $cap = $memoryBound ? $left : $cap;
+        }
+
         // decode the stream: the filter layer also reverses the predictor declared in DecodeParms
         try {
-            return [(new Filter())->decodeAll($filters, $stream, $this->capDecodeParms($params, \count($filters))), []];
+            return [
+                (new Filter())->decodeAll($filters, $stream, $this->capDecodeParms($params, \count($filters), $cap)),
+                [],
+            ];
         } catch (\Com\Tecnick\Pdf\Filter\Exception $exception) {
+            if ($memoryBound && \str_contains($exception->getMessage(), 'MaxOutputSize')) {
+                throw new PPLimitException('Maximum parsing memory exceeded while decoding a stream');
+            }
+
             if (!($this->cfg['ignore_filter_errors'] ?? false)) {
                 throw new PPException($exception->getMessage());
             }
@@ -1358,16 +1375,17 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
      * @param array<array-key, mixed> $params      DecodeParms: a single dictionary applied to
      *                                             every filter, or one dictionary per filter.
      * @param int                     $filterCount Number of filters in the chain.
+     * @param int                     $limit       Decoded-size cap in bytes, 0 means unlimited.
      *
      * @return array<array-key, mixed> DecodeParms with the cap applied.
      */
-    private function capDecodeParms(array $params, int $filterCount): array
+    private function capDecodeParms(array $params, int $filterCount, int $limit): array
     {
-        if ($this->maxStreamSize <= 0) {
+        if ($limit <= 0) {
             return $params;
         }
 
-        $cap = ['MaxOutputSize' => $this->maxStreamSize];
+        $cap = ['MaxOutputSize' => $limit];
         // a non-empty list is the per-filter form: every position needs its own cap,
         // including the positions the document left out
         if ($params !== [] && \array_is_list($params)) {

@@ -244,7 +244,36 @@ class ResourceLimitTest extends TestCase
         return [
             'object stream tokens' => ['tokens', []],
             'xref stream rows' => ['rows', []],
+            'decoded streams' => ['streams', []],
+            'decoded streams ignoring filter errors' => ['streams', ['ignore_filter_errors' => true]],
+            'decoded streams of any size' => ['streams', ['max_stream_size' => 0]],
         ];
+    }
+
+    /**
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    public function testMemoryLimitCanBeDisabled(): void
+    {
+        $document = $this->buildStreamsPdf(5, 8_000_000);
+        foreach ([0, -1] as $limit) {
+            $this->assertCount(5, (new Parser(['max_memory' => $limit]))->parse($document)[1]);
+        }
+    }
+
+    /**
+     * A filter failure that is not caused by the memory limit keeps its own message.
+     *
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    public function testStreamSizeLimitIsReportedAsAFilterError(): void
+    {
+        try {
+            (new Parser(['max_stream_size' => 1000]))->parse($this->buildStreamsPdf(1, 100_000));
+            $this->fail('Expected a filter exception.');
+        } catch (PPException $exception) {
+            $this->assertNotInstanceOf(PPLimitException::class, $exception);
+        }
     }
 
     /**
