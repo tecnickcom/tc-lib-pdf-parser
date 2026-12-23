@@ -142,6 +142,14 @@ class XrefHarness extends Xref
     }
 
     /**
+     * Offset declared by the /Prev entry of the last processed section.
+     */
+    public function getPrevXrefPublic(): ?int
+    {
+        return $this->prevxref;
+    }
+
+    /**
      * @param array<int, array<int, int>> $sdata
      * @param array<int, array<int, int>> $ddata
      * @param array<int, int>             $wbt

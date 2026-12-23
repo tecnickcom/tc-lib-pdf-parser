@@ -237,6 +237,7 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
     private function resetState(): void
     {
         $this->mrkoff = [];
+        $this->prevxref = null;
         $this->xrefdone = [];
         $this->objstmCache = [];
         $this->resolving = [];

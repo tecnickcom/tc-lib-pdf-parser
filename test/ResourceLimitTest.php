@@ -25,6 +25,11 @@ use PHPUnit\Framework\Attributes\DataProvider;
 class ResourceLimitTest extends TestCase
 {
     /**
+     * Memory limit used by the tests, in bytes.
+     */
+    private const int MAX_MEMORY = 33_554_432;
+
+    /**
      * An object without "endobj" ends at the header of the next object.
      *
      * @throws \Com\Tecnick\Pdf\Parser\Exception
@@ -51,6 +56,47 @@ class ResourceLimitTest extends TestCase
             'open array' => ["[7\n", '['],
             'open dictionary' => ["<</Key 7\n", '<<'],
         ];
+    }
+
+    /**
+     * A chain of sections shares one map of the entries.
+     *
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    public function testXrefChainDoesNotCopyTheEntries(): void
+    {
+        $document = "%PDF-1.7\n1 0 obj null endobj\n";
+        $prev = '';
+        for ($idx = 0; $idx < 1000; ++$idx) {
+            $offset = \strlen($document);
+            $document .= 'xref' . "\n" . (2 + $idx) . " 1\n0000000009 00000 n \ntrailer<<" . $prev . ">>\n";
+            $prev = '/Prev ' . $offset;
+        }
+
+        $offset = \strlen($document);
+        $document .= "xref\n5000 10000\n" . \str_repeat("0000000009 00000 n \n", 10_000);
+        $document .= 'trailer<</Size 15000/Root 1 0 R' . $prev . ">>\nstartxref\n" . $offset . "\n%%EOF\n";
+
+        $xref = (new Parser(['max_memory' => self::MAX_MEMORY]))->parse($document)[0];
+
+        $this->assertCount(11_000, $xref['xref']);
+        $this->assertSame('1_0', $xref['trailer']['root']);
+    }
+
+    /**
+     * The first section of a linearized document may hold no entry.
+     *
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    public function testEmptyNewestXrefSectionIsFollowed(): void
+    {
+        $document = "%PDF-1.7\n1 0 obj 42 endobj\n";
+        $prev = \strlen($document);
+        $document .= "xref\n1 1\n0000000009 00000 n \ntrailer<</Size 2>>\n";
+        $offset = \strlen($document);
+        $document .= "xref\n0 0\ntrailer<</Size 2/Root 1 0 R/Prev " . $prev . ">>\nstartxref\n" . $offset . "\n%%EOF\n";
+
+        $this->assertSame('42', (new Parser())->parse($document)[1]['1_0'][0][1] ?? null);
     }
 
     /**

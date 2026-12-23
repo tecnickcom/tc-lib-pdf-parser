@@ -564,30 +564,16 @@ class XrefTest extends TestCase
     /**
      * @throws \Com\Tecnick\Pdf\Parser\Exception
      */
-    public function testDecodeXrefCallsGetXrefDataWhenTrailerContainsPrev(): void
+    public function testDecodeXrefRecordsThePrevOffset(): void
     {
-        $parser = new class() extends XrefHarness {
-            public int $capturedOffset = -1;
-
-            #[\Override]
-            protected function getXrefData(int $offset = 0, array $xref = []): array
-            {
-                $this->capturedOffset = $offset;
-                $xref['xref']['prev_0'] = $offset;
-
-                return [
-                    'trailer' => $xref['trailer'] ?? ['id' => [], 'info' => '', 'root' => '', 'size' => 0],
-                    'xref' => $xref['xref'],
-                ];
-            }
-        };
+        $parser = new XrefHarness();
 
         $parser->setPdfDataPublic("xref\r\n0 1\r\n0000000001 00000 n\r\ntrailer << /Size 1 /Prev 11 >>\r\n");
 
         $xref = $parser->decodeXrefPublic(0, ['xref' => []]);
 
-        $this->assertSame(11, $parser->capturedOffset);
-        $this->assertSame(11, $xref['xref']['prev_0'] ?? null);
+        $this->assertSame(11, $parser->getPrevXrefPublic());
+        $this->assertCount(1, $xref['xref']);
     }
 
     /**
@@ -650,25 +636,11 @@ class XrefTest extends TestCase
     /**
      * @throws \Com\Tecnick\Pdf\Parser\Exception
      */
-    public function testDecodeXrefStreamCallsGetXrefDataWhenPrevIsPresent(): void
+    public function testDecodeXrefStreamRecordsThePrevOffset(): void
     {
         $stream_data = \pack('C*', 1, 9, 0);
 
-        $parser = new class() extends XrefHarness {
-            public int $capturedOffset = -1;
-
-            #[\Override]
-            protected function getXrefData(int $offset = 0, array $xref = []): array
-            {
-                $this->capturedOffset = $offset;
-                $xref['xref']['prev_0'] = $offset;
-
-                return [
-                    'trailer' => $xref['trailer'] ?? ['id' => [], 'info' => '', 'root' => '', 'size' => 0],
-                    'xref' => $xref['xref'],
-                ];
-            }
-        };
+        $parser = new XrefHarness();
 
         $parser->setStubRawObject(['obj', '1_0', 0]);
         $parser->setStubIndirectObject([
@@ -695,8 +667,8 @@ class XrefTest extends TestCase
 
         $xref = $parser->decodeXrefStreamPublic(0, ['xref' => []]);
 
-        $this->assertSame(77, $parser->capturedOffset);
-        $this->assertSame(77, $xref['xref']['prev_0'] ?? null);
+        $this->assertSame(77, $parser->getPrevXrefPublic());
+        $this->assertCount(1, $xref['xref']);
     }
 
     /**
