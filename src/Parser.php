@@ -20,6 +20,7 @@ namespace Com\Tecnick\Pdf\Parser;
 use Com\Tecnick\Pdf\Filter\Filter;
 use Com\Tecnick\Pdf\Parser\Exception as PPException;
 use Com\Tecnick\Pdf\Parser\LimitException as PPLimitException;
+use Com\Tecnick\Pdf\Parser\Process\Budget;
 
 /**
  * Com\Tecnick\Pdf\Parser\Parser
@@ -195,6 +196,7 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
         // get PDF content string
         $this->pdfdata = \substr($data, $trimpos);
         $this->resetState();
+        $this->budget = Budget::forDocument(\strlen($this->pdfdata));
 
         try {
             // get xref and trailer data
@@ -231,6 +233,7 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
         } finally {
             // never keep the document data on the instance
             $this->pdfdata = '';
+            $this->budget = null;
         }
 
         return [$this->xref, $this->objects];
@@ -253,6 +256,7 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
         $this->endstreamMemo = null;
         $this->objects = [];
         $this->xref = self::XREF_EMPTY;
+        $this->budget = null;
     }
 
     /**
@@ -375,6 +379,7 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
 
             $element = $this->getStreamByLength($prevElement, $offset) ?? $this->getRawObject($offset);
             $offset = $element[2];
+            $this->budget?->spend($offset - $oldoffset);
             // capture the stream payload start before any nested tokenization can clobber it
             $streamDataStart = $this->streamDataStart;
             // decode stream using stream's dictionary information
@@ -1012,7 +1017,7 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
         );
 
         try {
-            $obj = $parser->parseStandaloneObject($body);
+            $obj = $parser->parseStandaloneObject($body, $this->budget);
         } finally {
             // the nested instance is discarded here: keep what it recorded
             $this->mergeLimitEvents($parser->limitEvents);
@@ -1027,15 +1032,17 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
      * The body is tokenized as-is: wrapping it in a synthetic "n 0 obj" envelope would
      * make any reference to that object number look like a cycle.
      *
-     * @param string $body Raw object body (the content between "obj" and "endobj").
+     * @param string      $body   Raw object body (the content between "obj" and "endobj").
+     * @param Budget|null $budget Budget of the document that holds the body.
      *
      * @return array<int, RawObjectArray> Object data.
      *
      * @throws \Com\Tecnick\Pdf\Parser\Exception
      */
-    protected function parseStandaloneObject(string $body): array
+    protected function parseStandaloneObject(string $body, ?Budget $budget = null): array
     {
         $this->resetState();
+        $this->budget = $budget?->forBody(\strlen($body));
         $this->pdfdata = $body;
 
         try {

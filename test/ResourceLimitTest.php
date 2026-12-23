@@ -32,6 +32,31 @@ class ResourceLimitTest extends TestCase
     private const int MAX_MEMORY = 33_554_432;
 
     /**
+     * Each object extends over all the following ones.
+     *
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    #[DataProvider('getOverlapProvider')]
+    public function testOverlappingObjectsExceedTheWorkLimit(string $prefix, string $tail): void
+    {
+        $this->expectException(PPLimitException::class);
+        $this->expectExceptionMessageContains('Maximum parsing work exceeded');
+        (new Parser(['max_memory' => 0]))->parse($this->buildOverlappingPdf(1000, $prefix, $tail));
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function getOverlapProvider(): array
+    {
+        return [
+            'literal strings' => ['(', \str_repeat(')', 1000)],
+            'one comment line' => ['%', "\n" . \str_repeat('0 ', 1000)],
+            'streams' => ["<<>>stream\n", "\nendstream"],
+        ];
+    }
+
+    /**
      * An object without "endobj" ends at the header of the next object.
      *
      * @throws \Com\Tecnick\Pdf\Parser\Exception
@@ -420,6 +445,20 @@ class ResourceLimitTest extends TestCase
     /**
      * @throws \Com\Tecnick\Pdf\Parser\Exception
      */
+    public function testUnbalancedTrailersExceedTheWorkLimit(): void
+    {
+        $document = "%PDF-1.7\n";
+        $offset = \strlen($document);
+        $document .= "xref\n1 1\n0000000009 00000 n \n" . \str_repeat('trailer<<', 20_000);
+
+        $this->expectException(PPLimitException::class);
+        $this->expectExceptionMessageContains('Maximum parsing work exceeded');
+        (new Parser())->parse($document . "\nstartxref\n" . $offset . "\n%%EOF\n");
+    }
+
+    /**
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
     public function testStartxrefWithoutOffsetIsRejected(): void
     {
         $this->expectException(PPException::class);
@@ -437,6 +476,22 @@ class ResourceLimitTest extends TestCase
         $objects = (new Parser())->parse($this->buildPdf([1 => \str_repeat("stream\n", 1000)]))[1];
 
         $this->assertCount(1000, $objects['1_0'] ?? []);
+    }
+
+    /**
+     * A refused document leaves no state behind.
+     *
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    public function testInstanceIsReusableAfterALimit(): void
+    {
+        $parser = new Parser();
+        try {
+            $parser->parse($this->buildOverlappingPdf(1000, '(', \str_repeat(')', 1000)));
+            $this->fail('Expected a limit exception.');
+        } catch (PPLimitException) {
+            $this->assertSame('42', $parser->parse($this->buildPdf([1 => '42']))[1]['1_0'][0][1] ?? null);
+        }
     }
 
     /**

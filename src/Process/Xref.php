@@ -326,6 +326,8 @@ abstract class Xref extends \Com\Tecnick\Pdf\Parser\Process\XrefStream
      * @param int $offset Offset from which to look for the 'trailer' keyword.
      *
      * @return string|null The dictionary content (without the outer delimiters), or null if not found.
+     *
+     * @throws \Com\Tecnick\Pdf\Parser\LimitException
      */
     protected function extractTrailerDict(int $offset): ?string
     {
@@ -342,6 +344,8 @@ abstract class Xref extends \Com\Tecnick\Pdf\Parser\Process\XrefStream
             if ($content !== null) {
                 return $content;
             }
+
+            $this->budget?->spend(\strlen($this->pdfdata) - $open);
         }
 
         return null;

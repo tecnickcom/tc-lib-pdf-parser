@@ -114,6 +114,11 @@ abstract class RawObject
     protected int $streamDataStart = -1;
 
     /**
+     * Work and memory budget of the current parse, or null when no limit applies.
+     */
+    protected ?Budget $budget = null;
+
+    /**
      * Last search for the "endstream" keyword: offset it started from and offset of the
      * keyword, or -1 when there is none.
      *
