@@ -155,7 +155,7 @@ abstract class Xref extends \Com\Tecnick\Pdf\Parser\Process\XrefStream
         if ($offset === 0) {
             // find last startxref
             $matchCount = \preg_match_all(
-                '/[\r\n][Ss][Tt][Aa][Rr][Tt][Xx][Rr][Ee][Ff][\t\n\x0B\f\r ]*[\r\n]+([0-9]+)[\t\n\x0B\f\r ]*[\r\n]+%%[Ee][Oo][Ff]/',
+                '/[\r\n][Ss][Tt][Aa][Rr][Tt][Xx][Rr][Ee][Ff][\t\n\x0B\f\r ]*+(?<=[\r\n])([0-9]++)[\t\n\x0B\f\r ]*+(?<=[\r\n])%%[Ee][Oo][Ff]/',
                 $this->pdfdata,
                 $matches,
                 PREG_SET_ORDER,
@@ -167,9 +167,9 @@ abstract class Xref extends \Com\Tecnick\Pdf\Parser\Process\XrefStream
 
             $matches = \array_pop($matches);
             $startxref = (int) ($matches[1] ?? 0);
-        } elseif (($pos = \strpos($this->pdfdata, 'xref', $offset)) !== false && $pos <= ($offset + 4)) {
+        } elseif (($pos = \strpos(\substr($this->pdfdata, $offset, 8), 'xref')) !== false) {
             // Already pointing at the xref table
-            $startxref = $pos;
+            $startxref = $offset + $pos;
         } elseif (\preg_match(
             '/([0-9]+[\t\n\x0B\f\r ][0-9]+[\t\n\x0B\f\r ][Oo][Bb][Jj])/',
             $this->pdfdata,
@@ -180,7 +180,7 @@ abstract class Xref extends \Com\Tecnick\Pdf\Parser\Process\XrefStream
             // Cross-Reference Stream object
             $startxref = (int) $offset;
         } elseif (\preg_match(
-            '/[\r\n][Ss][Tt][Aa][Rr][Tt][Xx][Rr][Ee][Ff][\t\n\x0B\f\r ]*[\r\n]+([0-9]+)[\t\n\x0B\f\r ]*[\r\n]+%%[Ee][Oo][Ff]/',
+            '/[\r\n][Ss][Tt][Aa][Rr][Tt][Xx][Rr][Ee][Ff][\t\n\x0B\f\r ]*+(?<=[\r\n])([0-9]++)[\t\n\x0B\f\r ]*+(?<=[\r\n])%%[Ee][Oo][Ff]/',
             $this->pdfdata,
             $matches,
             PREG_OFFSET_CAPTURE,
@@ -200,20 +200,10 @@ abstract class Xref extends \Com\Tecnick\Pdf\Parser\Process\XrefStream
         $xref['xref'] ??= [];
 
         // check xref position (allow leading whitespace before the xref keyword)
-        $xrefPos = \strpos($this->pdfdata, 'xref', $startxref);
-        $hasPlainXref = false;
-        if ($xrefPos !== false && $xrefPos >= $startxref) {
-            $prefixLen = $xrefPos - $startxref;
-            $prefix = $prefixLen > 0 ? \substr($this->pdfdata, $startxref, $prefixLen) : '';
-            if (\trim($prefix, "\x00\x09\x0a\x0c\x0d\x20") === '') {
-                $hasPlainXref = true;
-            }
-        }
-
-        if ($hasPlainXref) {
+        $xrefPos = $startxref + \strspn($this->pdfdata, "\x00\x09\x0a\x0c\x0d\x20", $startxref);
+        if (\substr($this->pdfdata, $xrefPos, 4) === 'xref') {
             // Cross-Reference
-            $xrefStart = \is_int($xrefPos) ? $xrefPos : $startxref;
-            $xref = $this->decodeXref($xrefStart, $xref);
+            $xref = $this->decodeXref($xrefPos, $xref);
         } else {
             // Cross-Reference Stream
             $xref = $this->decodeXrefStream($startxref, $xref);

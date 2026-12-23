@@ -54,9 +54,9 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
      * Header of an indirect object, anchored at the offset the match starts from.
      *
      * The object number, the generation number and the "obj" keyword are separated by
-     * any non-empty run of the white-space characters of PDF 32000-1 Table 1.
+     * a run of up to 256 of the white-space characters of PDF 32000-1 Table 1.
      */
-    protected const string OBJECT_HEADER = '/\G([0-9]+)[\x00\x09\x0a\x0c\x0d\x20]+([0-9]+)[\x00\x09\x0a\x0c\x0d\x20]+obj/';
+    protected const string OBJECT_HEADER = '/\G([0-9]{1,32})[\x00\x09\x0a\x0c\x0d\x20]{1,256}([0-9]{1,32})[\x00\x09\x0a\x0c\x0d\x20]{1,256}obj/';
 
     /**
      * Limit event kind: the resolution depth limit left a reference unresolved.
@@ -317,8 +317,8 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
     /**
      * Match the "objnum gennum obj" header of an indirect object at the given offset.
      *
-     * The three tokens are separated by any non-empty run of the white-space characters
-     * of PDF 32000-1 Table 1, and each number may carry leading zeros.
+     * The three tokens are separated by a run of the white-space characters of
+     * PDF 32000-1 Table 1, and each number may carry leading zeros.
      *
      * @param string $num    Object number.
      * @param string $gen    Generation number.

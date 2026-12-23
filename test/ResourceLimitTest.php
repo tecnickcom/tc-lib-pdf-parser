@@ -15,6 +15,7 @@
 
 namespace Test;
 
+use Com\Tecnick\Pdf\Parser\Exception as PPException;
 use Com\Tecnick\Pdf\Parser\Parser;
 
 /**
@@ -22,6 +23,16 @@ use Com\Tecnick\Pdf\Parser\Parser;
  */
 class ResourceLimitTest extends TestCase
 {
+    /**
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    public function testStartxrefWithoutOffsetIsRejected(): void
+    {
+        $this->expectException(PPException::class);
+        $this->expectExceptionMessageContains('Unable to find startxref (1)');
+        (new Parser())->parse("%PDF-1.7\nstartxref" . \str_repeat("\n", 100_000) . 'x');
+    }
+
     /**
      * Repeated "stream" keywords reuse the search for a missing "endstream".
      *
