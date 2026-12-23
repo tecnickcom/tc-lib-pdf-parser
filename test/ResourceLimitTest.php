@@ -211,6 +211,43 @@ class ResourceLimitTest extends TestCase
     }
 
     /**
+     * Small documents that expand to more than the memory limit.
+     *
+     * @param array<string, bool|int> $cfg Extra parser configuration.
+     *
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    #[DataProvider('getMemoryProvider')]
+    public function testMemoryIsLimited(string $kind, array $cfg): void
+    {
+        $document = match ($kind) {
+            'tokens' => $this->buildObjectStreamPdf([[10, '0']], '[' . \str_repeat('0 ', 1_000_000) . ']', 10, 1),
+            'rows' => $this->buildXrefStreamPdf(
+                "%PDF-1.7\n",
+                \str_repeat("\x01", 1_000_000),
+                '/Size 1000000/W[0 1 0]/Index[0 1000000]',
+            ),
+            default => $this->buildStreamsPdf(10, 8_000_000),
+        };
+
+        $this->assertLessThan(100_000, \strlen($document));
+        $this->expectException(PPLimitException::class);
+        $this->expectExceptionMessageContains('Maximum parsing memory exceeded');
+        (new Parser($cfg + ['max_memory' => self::MAX_MEMORY]))->parse($document);
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: array<string, bool|int>}>
+     */
+    public static function getMemoryProvider(): array
+    {
+        return [
+            'object stream tokens' => ['tokens', []],
+            'xref stream rows' => ['rows', []],
+        ];
+    }
+
+    /**
      * The declared /Length bounds a stream whose "endstream" is not followed by a white space.
      *
      * @throws \Com\Tecnick\Pdf\Parser\Exception
@@ -551,6 +588,20 @@ class ResourceLimitTest extends TestCase
             . $startxref
             . "\n%%EOF\n"
         );
+    }
+
+    /**
+     * Build a document of Flate streams that decode to NUL bytes.
+     *
+     * @param non-negative-int $count Number of streams.
+     * @param non-negative-int $size  Decoded size of each stream.
+     */
+    private function buildStreamsPdf(int $count, int $size): string
+    {
+        $data = (string) \gzcompress(\str_repeat("\x00", $size), 9);
+        $body = '<</Filter/FlateDecode/Length ' . \strlen($data) . ">>stream\n" . $data . "\nendstream";
+
+        return $this->buildPdf(\array_fill(1, $count, $body));
     }
 
     /**

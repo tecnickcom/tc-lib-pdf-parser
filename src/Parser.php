@@ -90,6 +90,12 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
     private bool $strictLimits = false;
 
     /**
+     * Maximum memory growth in bytes while parsing, 0 means unlimited, null means a default
+     * derived from the PHP memory_limit.
+     */
+    private ?int $maxMemory = null;
+
+    /**
      * Limit events recorded while parsing, keyed by event kind. One entry per kind
      * keeps the record bounded regardless of how many times a limit is reached.
      *
@@ -131,6 +137,9 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
      *                                     regular indirect objects;
      *                                     'max_stream_size': maximum size in bytes of a single decoded
      *                                     stream, 0 means unlimited;
+     *                                     'max_memory': maximum memory growth in bytes while parsing,
+     *                                     0 means unlimited; by default three quarters of the memory
+     *                                     PHP has left, or 1GB when PHP has no memory_limit;
      *                                     'max_resolution_depth': maximum number of indirect object
      *                                     resolutions in flight at once, values below 1 are clamped to 1;
      *                                     'max_nesting_depth': maximum nesting depth of array and
@@ -155,6 +164,10 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
 
         if (\array_key_exists('max_nesting_depth', $cfg)) {
             $this->maxNestingDepth = \max(1, (int) $cfg['max_nesting_depth']);
+        }
+
+        if (\array_key_exists('max_memory', $cfg)) {
+            $this->maxMemory = \max(0, (int) $cfg['max_memory']);
         }
 
         if (\array_key_exists('strict_limits', $cfg)) {
@@ -196,7 +209,8 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
         // get PDF content string
         $this->pdfdata = \substr($data, $trimpos);
         $this->resetState();
-        $this->budget = Budget::forDocument(\strlen($this->pdfdata));
+        $budget = Budget::forDocument(\strlen($this->pdfdata), $this->maxMemory);
+        $this->budget = $budget;
 
         try {
             // get xref and trailer data
@@ -204,6 +218,7 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
             // parse all document objects
             $decodeStreams = $this->cfg['decode_streams'] ?? true;
             foreach ($this->xref['xref'] as $obj => $offset) {
+                $budget->checkMemory();
                 // an object resolved as a side effect of another one is cached without
                 // decoding its stream: keep it only when nothing is left to decode
                 if (
@@ -233,6 +248,7 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
         } finally {
             // never keep the document data on the instance
             $this->pdfdata = '';
+            $this->objstmCache = [];
             $this->budget = null;
         }
 
@@ -380,6 +396,7 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
             $element = $this->getStreamByLength($prevElement, $offset) ?? $this->getRawObject($offset);
             $offset = $element[2];
             $this->budget?->spend($offset - $oldoffset);
+            $this->budget?->checkMemory();
             // capture the stream payload start before any nested tokenization can clobber it
             $streamDataStart = $this->streamDataStart;
             // decode stream using stream's dictionary information
@@ -807,6 +824,8 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
      * @param int    $first       Byte offset where object bodies begin.
      *
      * @return array{objNums: array<int, int>, objOffsets: array<int, int>}|null Index, or null when invalid.
+     *
+     * @throws \Com\Tecnick\Pdf\Parser\LimitException
      */
     private function readObjectStreamIndex(string $decodedData, int $n, int $first): ?array
     {
@@ -827,6 +846,10 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
             $pos += $len;
             if (!\is_numeric($numTok) || !\is_numeric($offTok)) {
                 return null;
+            }
+
+            if (($idx & 1023) === 0) {
+                $this->budget?->checkMemory();
             }
 
             $objNums[$idx] = (int) $numTok;

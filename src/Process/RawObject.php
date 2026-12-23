@@ -367,6 +367,7 @@ abstract class RawObject
             }
 
             $objval[] = $element;
+            $this->budget?->checkMemory();
         }
     }
 

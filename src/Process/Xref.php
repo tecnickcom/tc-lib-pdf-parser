@@ -147,6 +147,7 @@ abstract class Xref extends \Com\Tecnick\Pdf\Parser\Process\XrefStream
         do {
             $this->prevxref = null;
             $this->readXrefSection($offset, $xref);
+            $this->budget?->checkMemory();
             $offset = $this->prevxref;
 
             // a /Prev of 0 means that there is no previous section
@@ -612,6 +613,7 @@ abstract class Xref extends \Com\Tecnick\Pdf\Parser\Process\XrefStream
 
                 $pos += $take * $rowlen;
                 $left -= $take;
+                $this->budget?->checkMemory();
             }
         }
     }
