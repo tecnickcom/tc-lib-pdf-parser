@@ -185,6 +185,35 @@ class ResourceLimitTest extends TestCase
     }
 
     /**
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    #[DataProvider('getFieldWidthProvider')]
+    public function testXrefStreamFieldWidthIsLimited(string $widths): void
+    {
+        $document = $this->buildXrefStreamPdf(
+            "%PDF-1.7\n",
+            \str_repeat("\x01", 1000),
+            '/Size 1/W[' . $widths . ']/Index[0 1]',
+        );
+
+        $this->expectException(PPException::class);
+        $this->expectExceptionMessageContains('Invalid xref stream field width');
+        (new Parser())->parse($document);
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function getFieldWidthProvider(): array
+    {
+        return [
+            'too wide' => ['1 2 997'],
+            'negative' => ['1 -1 1000'],
+            'integer overflow' => ['1 9223372036854775807 1'],
+        ];
+    }
+
+    /**
      * A /Prev of 0 means that there is no previous section.
      *
      * @throws \Com\Tecnick\Pdf\Parser\Exception

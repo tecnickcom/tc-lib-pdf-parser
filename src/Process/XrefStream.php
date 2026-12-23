@@ -55,6 +55,11 @@ abstract class XrefStream extends \Com\Tecnick\Pdf\Parser\Process\RawObject
     protected const int MAX_XREF_ROWS = 8_388_607;
 
     /**
+     * Maximum width in bytes of a cross-reference stream field, equal to the size of an integer.
+     */
+    protected const int MAX_XREF_FIELD_WIDTH = 8;
+
+    /**
      * Object numbers already decided by a newer section of the /Prev chain,
      * used as a set keyed by object number.
      *

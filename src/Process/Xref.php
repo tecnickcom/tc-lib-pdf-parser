@@ -736,6 +736,12 @@ abstract class Xref extends \Com\Tecnick\Pdf\Parser\Process\XrefStream
         // decode data
         $streamData = $xrefcrs[1][3][0] ?? null;
         if ($valid_crs && \is_string($streamData)) {
+            foreach ($wbt as $width) {
+                if ($width < 0 || $width > static::MAX_XREF_FIELD_WIDTH) {
+                    throw new PPException('Invalid xref stream field width: ' . $width);
+                }
+            }
+
             $entryWidth = \max(1, (int) (($wbt[0] ?? 0) + ($wbt[1] ?? 0) + ($wbt[2] ?? 0)));
             // the filter layer already reversed the predictor: a predicted stream
             // decodes to rows of the geometry declared in DecodeParms

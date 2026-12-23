@@ -237,7 +237,7 @@ class ParserXrefTest extends TestCase
             $parser->parse($this->buildPredictedXrefStreamPdf('[1 100000000 0]', $entries));
             $this->fail('Expected the oversized /W field to be rejected.');
         } catch (PPException $exception) {
-            $this->assertStringContainsString('Invalid xref stream row size', $exception->getMessage());
+            $this->assertStringContainsString('Invalid xref stream field width', $exception->getMessage());
         }
 
         $this->assertLessThan(5.0, \microtime(true) - $start);
