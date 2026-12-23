@@ -239,6 +239,7 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
         $this->mrkoff = [];
         $this->prevxref = null;
         $this->xrefdone = [];
+        $this->xrefrows = 0;
         $this->objstmCache = [];
         $this->resolving = [];
         $this->limitEvents = [];

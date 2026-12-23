@@ -16,6 +16,7 @@
 namespace Test;
 
 use Com\Tecnick\Pdf\Parser\Exception as PPException;
+use Com\Tecnick\Pdf\Parser\LimitException as PPLimitException;
 use Com\Tecnick\Pdf\Parser\Parser;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -143,6 +144,23 @@ class ResourceLimitTest extends TestCase
         $this->expectException(PPException::class);
         $this->expectExceptionMessageContains('Invalid xref stream Index array: values out of range');
         (new Parser())->parse($document);
+    }
+
+    /**
+     * The row limit applies to the sum of the sections.
+     *
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    public function testXrefStreamRowsAreLimited(): void
+    {
+        $parser = new class(['max_memory' => 0]) extends Parser {
+            protected const int MAX_XREF_ROWS = 5;
+        };
+        $document = $this->buildXrefStreamPdf("%PDF-1.7\n", \str_repeat("\x01", 6), '/Size 6/W[0 1 0]/Index[0 3 3 3]');
+
+        $this->expectException(PPLimitException::class);
+        $this->expectExceptionMessageContains('Maximum number of xref stream rows exceeded: 5');
+        $parser->parse($document);
     }
 
     /**

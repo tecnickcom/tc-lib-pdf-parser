@@ -18,6 +18,7 @@ declare(strict_types=1);
 namespace Com\Tecnick\Pdf\Parser\Process;
 
 use Com\Tecnick\Pdf\Parser\Exception as PPException;
+use Com\Tecnick\Pdf\Parser\LimitException as PPLimitException;
 
 /**
  * Com\Tecnick\Pdf\Parser\Process\Xref
@@ -577,6 +578,11 @@ abstract class Xref extends \Com\Tecnick\Pdf\Parser\Process\XrefStream
     ): void {
         $pos = 0;
         foreach ($indexSections as [$objNum, $left]) {
+            $this->xrefrows += $left;
+            if ($this->xrefrows > static::MAX_XREF_ROWS) {
+                throw new PPLimitException('Maximum number of xref stream rows exceeded: ' . static::MAX_XREF_ROWS);
+            }
+
             while ($left > 0) {
                 $take = \min($left, static::XREF_ROW_BATCH);
                 $rows = $this->decodeXrefStreamRows(\substr($streamData, $pos, $take * $rowlen), $rowlen, $wbt);

@@ -63,6 +63,11 @@ abstract class XrefStream extends \Com\Tecnick\Pdf\Parser\Process\RawObject
     protected array $xrefdone = [];
 
     /**
+     * Number of cross-reference stream rows declared by the sections processed so far.
+     */
+    protected int $xrefrows = 0;
+
+    /**
      * Return the integer value of a raw token value, or 0 when it is not a string.
      *
      * @param mixed $val Raw token value.
