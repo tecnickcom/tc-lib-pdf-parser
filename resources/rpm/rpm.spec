@@ -16,7 +16,7 @@ BuildArch: noarch
 
 Requires:  php(language) >= 8.3.0
 Requires:  php-composer(%{c_vendor}/tc-lib-pdf-filter) < 3.0.0
-Requires:  php-composer(%{c_vendor}/tc-lib-pdf-filter) >= 2.12.0
+Requires:  php-composer(%{c_vendor}/tc-lib-pdf-filter) >= 2.12.1
 Requires:  php-pcre
 
 Provides:  php-composer(%{c_vendor}/%{gh_project}) = %{version}
