@@ -748,18 +748,22 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
      */
     private function readObjectStreamIndex(string $decodedData, int $n, int $first): ?array
     {
-        $header = \substr($decodedData, 0, $first);
-        $meta = \preg_split('/[\t\n\x0B\f\r ]+/', \trim($header));
-        if (!\is_array($meta) || \count($meta) < (2 * $n)) {
-            return null;
-        }
+        $blank = "\x00\x09\x0a\x0b\x0c\x0d\x20";
+        $limit = \min($first, \strlen($decodedData));
+        $pos = 0;
 
         $objNums = [];
         $objOffsets = [];
         for ($idx = 0; $idx < $n; ++$idx) {
-            $numTok = $meta[2 * $idx] ?? null;
-            $offTok = $meta[(2 * $idx) + 1] ?? null;
-            if (!\is_string($numTok) || !\is_string($offTok) || !\is_numeric($numTok) || !\is_numeric($offTok)) {
+            $pos += \strspn($decodedData, $blank, $pos, $limit - $pos);
+            $len = \strcspn($decodedData, $blank, $pos, $limit - $pos);
+            $numTok = \substr($decodedData, $pos, $len);
+            $pos += $len;
+            $pos += \strspn($decodedData, $blank, $pos, $limit - $pos);
+            $len = \strcspn($decodedData, $blank, $pos, $limit - $pos);
+            $offTok = \substr($decodedData, $pos, $len);
+            $pos += $len;
+            if (!\is_numeric($numTok) || !\is_numeric($offTok)) {
                 return null;
             }
 

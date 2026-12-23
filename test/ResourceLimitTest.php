@@ -59,6 +59,29 @@ class ResourceLimitTest extends TestCase
     }
 
     /**
+     * Only the pairs declared by /N are read from the header of an object stream.
+     *
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    public function testObjectStreamHeaderIsReadUpToTheDeclaredCount(): void
+    {
+        $document = $this->buildObjectStreamPdf([[10, '0']], 'null', 10, 1, \str_repeat('10 0 ', 1_000_000));
+        $objects = (new Parser(['max_memory' => self::MAX_MEMORY]))->parse($document)[1];
+
+        $this->assertSame('null', $objects['10_0'][0][0] ?? null);
+    }
+
+    /**
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    public function testObjectStreamWithTruncatedHeaderIsIgnored(): void
+    {
+        $document = $this->buildObjectStreamPdf([[10, '0'], [11, '']], 'null', 10, 2);
+
+        $this->assertArrayNotHasKey('10_0', (new Parser())->parse($document)[1]);
+    }
+
+    /**
      * A /Prev of 0 means that there is no previous section.
      *
      * @throws \Com\Tecnick\Pdf\Parser\Exception
@@ -221,6 +244,53 @@ class ResourceLimitTest extends TestCase
             . "\nendstream endobj\nstartxref\n"
             . $startxref
             . "\n%%EOF\n"
+        );
+    }
+
+    /**
+     * Build a document with one object stream, stored as object 5.
+     *
+     * @param array<int, array{0: int, 1: string}> $entries Object number and offset pairs.
+     * @param string                               $bodies  Object bodies.
+     * @param int                                  $first   First compressed object in the xref.
+     * @param int                                  $count   Number of compressed objects in the xref.
+     * @param string                               $padding Data between the pairs and the bodies.
+     */
+    private function buildObjectStreamPdf(
+        array $entries,
+        string $bodies,
+        int $first,
+        int $count,
+        string $padding = '',
+    ): string {
+        $header = '';
+        foreach ($entries as [$num, $offset]) {
+            $header .= $num . ' ' . $offset . ' ';
+        }
+
+        $header .= $padding;
+        $data = (string) \gzcompress($header . $bodies, 9);
+        $document = "%PDF-1.7\n";
+        $rows = \pack('CNN', 1, \strlen($document), 0);
+        for ($idx = 0; $idx < $count; ++$idx) {
+            $rows .= \pack('CNN', 2, 5, $idx);
+        }
+
+        $document .=
+            '5 0 obj<</Type/ObjStm/N '
+            . \count($entries)
+            . '/First '
+            . \strlen($header)
+            . '/Filter/FlateDecode/Length '
+            . \strlen($data)
+            . ">>stream\n"
+            . $data
+            . "\nendstream endobj\n";
+
+        return $this->buildXrefStreamPdf(
+            $document,
+            $rows,
+            '/Size 900001/W[1 4 4]/Index[5 1 ' . $first . ' ' . $count . ']',
         );
     }
 }
