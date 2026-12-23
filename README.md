@@ -38,6 +38,10 @@
 
 ### Limits
 - Maximum decoded size of a single stream
+- Maximum memory used while parsing
+- Maximum work in proportion to the size of the document
+- Maximum number of filters applied to a stream
+- Maximum number of cross-reference stream rows
 - Maximum nesting depth of arrays and dictionaries
 - Maximum depth of indirect object resolutions
 - Maximum number of chained cross-reference sections
@@ -64,6 +68,7 @@ The constructor accepts an array of parameters:
 | `ignore_filter_errors` | `bool` | `false` | If true, a stream that fails to decode is kept as raw data instead of raising an exception |
 | `decode_streams` | `bool` | `true` | If true, decode the stream payloads of the indirect objects while parsing |
 | `max_stream_size` | `int` | `33554432` | Maximum size in bytes of a single decoded stream; `0` means unlimited |
+| `max_memory` | `int` | automatic | Maximum memory growth in bytes while parsing; `0` means unlimited. By default three quarters of the memory PHP has left, or 1 GB (`1073741824`) when PHP has no `memory_limit` |
 | `max_resolution_depth` | `int` | `64` | Maximum number of indirect object resolutions in flight at once; values below `1` are clamped to `1` |
 | `max_nesting_depth` | `int` | `256` | Maximum nesting depth of array and dictionary objects; values below `1` are clamped to `1` |
 | `strict_limits` | `bool` | `false` | If true, raise a `LimitException` as soon as a limit or a reference cycle leaves an object unresolved |
@@ -72,12 +77,20 @@ The constructor accepts an array of parameters:
 
 ## Parsing Limits
 
-Two limits bound the work a document can ask the parser to do. Both bound a recursion and cannot be
-disabled: a value below `1` is clamped to `1`.
+Some limits always raise `Com\Tecnick\Pdf\Parser\LimitException`, a subclass of
+`Com\Tecnick\Pdf\Parser\Exception`, whatever the value of `strict_limits`:
 
-Exceeding `max_nesting_depth` always raises `Com\Tecnick\Pdf\Parser\LimitException`, a subclass of
-`Com\Tecnick\Pdf\Parser\Exception`: a dictionary or array that cannot be tokenized has no usable
-value to fall back to.
+- **Memory**: the memory used while parsing grows by more than `max_memory`. The usage is measured
+  with `memory_get_usage()`.
+- **Work**: the parser reads more than 8 times the size of the document, plus 64 KB. Documents whose
+  objects overlap reach this limit. It is not configurable.
+- **Filters**: a stream declares more than 32 filters.
+- **Cross-reference streams**: the document declares more than 8388607 rows.
+
+The two depth limits bound a recursion and cannot be disabled: a value below `1` is clamped to `1`.
+
+Exceeding `max_nesting_depth` always raises a `LimitException`: a dictionary or array that cannot be
+tokenized has no usable value to fall back to.
 
 Reaching `max_resolution_depth`, or meeting a reference cycle, leaves the reference unresolved and
 lets the rest of the document parse. Both cases are recorded and readable after `parse()`:

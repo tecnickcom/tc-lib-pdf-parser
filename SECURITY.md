@@ -47,6 +47,7 @@ A high-quality report helps us triage and fix issues faster. Please provide:
 Integrators are responsible for sanitising input **before** passing it to the library. We recommend:
 
 - **Validate and sanitise all user-supplied data**. Use a dedicated sanitiser when accepting content from end users.
+- **Bound the work per document.** When parsing untrusted PDF documents, limit the upload size and the run time of the process, set `max_memory` to what a worker can afford, and catch `Com\Tecnick\Pdf\Parser\LimitException`.
 - **Keep dependencies up to date.** Run `composer update` regularly and monitor advisories via [Packagist Security Advisories](https://packagist.org/packages/tecnickcom/tc-lib-pdf-parser) or tools such as `composer audit`.
 - **Pin versions in production.** Use `composer.lock` and review changes on every update.
 
