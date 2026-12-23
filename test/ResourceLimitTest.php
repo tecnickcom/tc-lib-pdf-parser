@@ -277,6 +277,44 @@ class ResourceLimitTest extends TestCase
     }
 
     /**
+     * A corrupt stream is not reported as a memory limit.
+     *
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    #[DataProvider('getCorruptStreamProvider')]
+    public function testCorruptStreamIsNotAMemoryLimit(string $filter, string $data): void
+    {
+        $stream = '<</Filter' . $filter . '/Length ' . \strlen($data) . ">>stream\n" . $data . "\nendstream";
+        $document = $this->buildPdf([1 => '42', 2 => $stream]);
+        $cfg = ['max_memory' => self::MAX_MEMORY, 'max_stream_size' => 0];
+
+        $objects = (new Parser($cfg + ['ignore_filter_errors' => true]))->parse($document)[1];
+        $this->assertSame('42', $objects['1_0'][0][1] ?? null);
+        $this->assertSame($data, $objects['2_0'][1][3][0] ?? null);
+
+        try {
+            (new Parser($cfg))->parse($document);
+            $this->fail('Expected a filter exception.');
+        } catch (PPException $exception) {
+            $this->assertNotInstanceOf(PPLimitException::class, $exception);
+        }
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function getCorruptStreamProvider(): array
+    {
+        $valid = (string) \gzcompress(\str_repeat('corrupt stream ', 1000));
+
+        return [
+            'not compressed' => ['/FlateDecode', 'not a stream'],
+            'truncated' => ['/FlateDecode', \substr($valid, 0, -20)],
+            'second filter' => ['[/ASCIIHexDecode/FlateDecode]', \bin2hex('not a stream') . '>'],
+        ];
+    }
+
+    /**
      * The declared /Length bounds a stream whose "endstream" is not followed by a white space.
      *
      * @throws \Com\Tecnick\Pdf\Parser\Exception

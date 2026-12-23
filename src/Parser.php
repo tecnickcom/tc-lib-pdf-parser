@@ -57,6 +57,11 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
     protected const int MAX_FILTERS = 32;
 
     /**
+     * Number of compressed bytes inflated at a time when measuring a Flate stream.
+     */
+    private const int INFLATE_CHUNK = 1024;
+
+    /**
      * Header of an indirect object, anchored at the offset the match starts from.
      *
      * The object number, the generation number and the "obj" keyword are separated by
@@ -1355,7 +1360,7 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
                 [],
             ];
         } catch (\Com\Tecnick\Pdf\Filter\Exception $exception) {
-            if ($memoryBound && \str_contains($exception->getMessage(), 'MaxOutputSize')) {
+            if ($memoryBound && $this->isSizeCapError($exception->getMessage(), $filters, $stream, $cap)) {
                 throw new PPLimitException('Maximum parsing memory exceeded while decoding a stream');
             }
 
@@ -1365,6 +1370,82 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
         }
 
         return [$stream, $filters];
+    }
+
+    /**
+     * Check whether a filter failed because the decoded data exceeds the size cap.
+     *
+     * The Flate filter reports a corrupt stream and a capped one with the same message. They
+     * are told apart when Flate is the first filter, otherwise the stream counts as corrupt.
+     *
+     * @param string        $message Message of the filter exception.
+     * @param array<string> $filters Decoding filters applied.
+     * @param string        $stream  Encoded stream.
+     * @param int           $cap     Decoded-size cap in bytes.
+     */
+    private function isSizeCapError(string $message, array $filters, string $stream, int $cap): bool
+    {
+        if (!\str_contains($message, 'MaxOutputSize')) {
+            return false;
+        }
+
+        if (!\str_starts_with($message, 'invalid code')) {
+            return true;
+        }
+
+        if (!\in_array(\reset($filters), ['FlateDecode', 'Fl'], true)) {
+            return false;
+        }
+
+        // the encodings accepted by the Flate filter
+        return (
+            $this->inflatesTo(ZLIB_ENCODING_DEFLATE, $stream, $cap)
+            || $this->inflatesTo(ZLIB_ENCODING_RAW, $stream, $cap)
+            || $this->inflatesTo(ZLIB_ENCODING_RAW, \substr($stream, 2), $cap)
+            || $this->inflatesTo(ZLIB_ENCODING_GZIP, $stream, $cap)
+        );
+    }
+
+    /**
+     * Check whether compressed data inflates to at least the given size, without keeping
+     * the output.
+     *
+     * @param int    $encoding One of the ZLIB_ENCODING_* constants.
+     * @param string $data     Compressed data.
+     * @param int    $size     Size in bytes.
+     */
+    private function inflatesTo(int $encoding, string $data, int $size): bool
+    {
+        $context = \inflate_init($encoding);
+        if ($context === false) {
+            return false;
+        }
+
+        // invalid data raises a warning
+        \set_error_handler(static fn(): bool => true);
+        try {
+            $total = 0;
+            $len = \strlen($data);
+            for ($pos = 0; $pos < $len; $pos += self::INFLATE_CHUNK) {
+                $output = \inflate_add($context, \substr($data, $pos, self::INFLATE_CHUNK));
+                if ($output === false) {
+                    return false;
+                }
+
+                $total += \strlen($output);
+                if ($total >= $size) {
+                    return true;
+                }
+
+                if (\inflate_get_status($context) === ZLIB_STREAM_END) {
+                    return false;
+                }
+            }
+        } finally {
+            \restore_error_handler();
+        }
+
+        return false;
     }
 
     /**
