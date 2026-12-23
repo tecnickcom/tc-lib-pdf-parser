@@ -18,6 +18,7 @@ namespace Test;
 use Com\Tecnick\Pdf\Parser\Exception as PPException;
 use Com\Tecnick\Pdf\Parser\LimitException as PPLimitException;
 use Com\Tecnick\Pdf\Parser\Parser;
+use Com\Tecnick\Pdf\Parser\Process\Budget;
 use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
@@ -296,6 +297,32 @@ class ResourceLimitTest extends TestCase
             '/Size 2/W[1 4 0]/Index[1 1]/Prev 0',
         );
         $this->assertSame('42', (new Parser())->parse($stream)[1]['1_0'][0][1] ?? null);
+    }
+
+    /**
+     * The default limit follows the PHP memory_limit.
+     */
+    public function testDefaultMemoryLimit(): void
+    {
+        $this->assertSame(1_073_741_824, Budget::defaultMaxMemory('-1', 1_000_000));
+        $this->assertSame(94_371_840, Budget::defaultMaxMemory('128M', 8_388_608));
+        $this->assertSame(1, Budget::defaultMaxMemory('1M', 8_388_608));
+
+        $this->assertNull(Budget::forDocument(0, 0)->memoryLeft());
+    }
+
+    /**
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    public function testBudgetWorkLimit(): void
+    {
+        $budget = Budget::forDocument(10);
+        $budget->spend(Budget::WORK_FLOOR + (10 * Budget::WORK_RATIO));
+        // the work of a body is counted separately
+        $budget->forBody(0)->spend(Budget::WORK_FLOOR);
+
+        $this->expectException(PPLimitException::class);
+        $budget->spend(1);
     }
 
     /**
