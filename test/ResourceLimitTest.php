@@ -411,6 +411,44 @@ class ResourceLimitTest extends TestCase
     }
 
     /**
+     * The predictor of the filter layer needs many times the length of a row.
+     *
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    #[DataProvider('getPredictorProvider')]
+    public function testPredictorRowMemoryIsLimited(string $predictor): void
+    {
+        $columns = 2_000_000;
+        $data = (string) \gzcompress(\str_repeat("\x00", $columns + 1), 9);
+        $document = $this->buildPdf([
+            1 => \sprintf(
+                "<</Filter/FlateDecode/DecodeParms<</Predictor %s/Columns %d>>/Length %d>>stream\n%s\nendstream",
+                $predictor,
+                $columns,
+                \strlen($data),
+                $data,
+            ),
+        ]);
+
+        \memory_reset_peak_usage();
+        $before = \memory_get_usage();
+        try {
+            (new Parser(['max_memory' => self::MAX_MEMORY]))->parse($document);
+            $this->fail('Expected a limit exception.');
+        } catch (PPLimitException) {
+            $this->assertLessThan(self::MAX_MEMORY, \memory_get_peak_usage() - $before);
+        }
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function getPredictorProvider(): array
+    {
+        return ['TIFF' => ['2'], 'PNG' => ['12']];
+    }
+
+    /**
      * A /Prev of 0 means that there is no previous section.
      *
      * @throws \Com\Tecnick\Pdf\Parser\Exception

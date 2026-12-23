@@ -57,6 +57,11 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
     protected const int MAX_FILTERS = 32;
 
     /**
+     * Memory in bytes reserved for each byte of a predictor row while the filter layer runs.
+     */
+    private const int PREDICTOR_MEMORY = 128;
+
+    /**
      * Number of compressed bytes inflated at a time when measuring a Flate stream.
      */
     private const int INFLATE_CHUNK = 1024;
@@ -1348,7 +1353,9 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
         $left = $this->budget?->memoryLeft();
         if ($left !== null) {
             // the filter layer needs up to twice the decoded size while it runs
-            $left = \max(1, \intdiv($left, 2));
+            $rowMemory = $this->maxPredictorRow($params) * self::PREDICTOR_MEMORY;
+            // a predictor row that does not fit in the memory left caps the data below its length
+            $left = \max(1, \intdiv($left, $rowMemory > $left ? self::PREDICTOR_MEMORY : 2));
             $memoryBound = $cap <= 0 || $left < $cap;
             $cap = $memoryBound ? $left : $cap;
         }
@@ -1370,6 +1377,34 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
         }
 
         return [$stream, $filters];
+    }
+
+    /**
+     * Return the length in bytes of the longest predictor row declared in the DecodeParms.
+     *
+     * @param array<array-key, mixed> $params DecodeParms: a single dictionary applied to
+     *                                        every filter, or one dictionary per filter.
+     *
+     * @return int Bytes per row, or 0 when no predictor is declared.
+     */
+    private function maxPredictorRow(array $params): int
+    {
+        $max = 0;
+        /** @var array<int, array<string, int|string|bool>|null> $dicts */
+        $dicts = \array_is_list($params) ? $params : [$params];
+        foreach ($dicts as $dict) {
+            if ($dict === null || (int) ($dict['Predictor'] ?? 1) <= 1) {
+                continue;
+            }
+
+            $max = \max($max, $this->predictedRowLength(
+                (int) ($dict['Colors'] ?? 1),
+                (int) ($dict['BitsPerComponent'] ?? 8),
+                (int) ($dict['Columns'] ?? 1),
+            ));
+        }
+
+        return $max;
     }
 
     /**
