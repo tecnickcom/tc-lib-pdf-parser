@@ -528,6 +528,8 @@ abstract class Xref extends \Com\Tecnick\Pdf\Parser\Process\XrefStream
     /**
      * Decode the un-predicted xref stream rows into xref entry values.
      *
+     * Only the bytes of the declared fields are read from each row.
+     *
      * @param string          $streamData Decoded stream payload.
      * @param int             $rowlen     Number of bytes per row.
      * @param array<int, int> $wbt        Field widths in bytes.
@@ -538,6 +540,19 @@ abstract class Xref extends \Com\Tecnick\Pdf\Parser\Process\XrefStream
     {
         $rowlen = \max(1, $rowlen);
         $datalen = \strlen($streamData);
+        $entryWidth = \max(1, (int) \array_sum($wbt));
+        if ($rowlen > $entryWidth) {
+            // drop the bytes that follow the entry in each row
+            $entries = '';
+            for ($pos = 0; $pos < $datalen; $pos += $rowlen) {
+                $entries .= \substr($streamData, $pos, $entryWidth);
+            }
+
+            $streamData = $entries;
+            $rowlen = $entryWidth;
+            $datalen = \strlen($streamData);
+        }
+
         $batchlen = $rowlen * static::XREF_ROW_BATCH;
 
         // decode in batches to bound the memory used by unpack()

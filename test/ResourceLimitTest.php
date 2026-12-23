@@ -214,6 +214,34 @@ class ResourceLimitTest extends TestCase
     }
 
     /**
+     * The bytes that follow the entry in a wide predicted row are not unpacked.
+     *
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    public function testWideXrefStreamRowsAreReadUpToTheEntry(): void
+    {
+        $columns = 100_000;
+        $rows = '';
+        for ($offset = 1; $offset <= 20; ++$offset) {
+            $rows .= "\x00" . \str_pad(\pack('CN', 1, $offset), $columns, "\xff");
+        }
+
+        $document = $this->buildXrefStreamPdf(
+            "%PDF-1.7\n",
+            $rows,
+            '/Size 21/W[1 4 0]/Index[1 20]/DecodeParms<</Predictor 12/Columns ' . $columns . '>>',
+        );
+
+        \memory_reset_peak_usage();
+        $before = \memory_get_usage();
+        $entries = (new Parser())->parse($document)[0]['xref'];
+
+        $this->assertCount(20, $entries);
+        $this->assertSame(20, $entries['20_0'] ?? null);
+        $this->assertLessThan(self::MAX_MEMORY / 2, \memory_get_peak_usage() - $before);
+    }
+
+    /**
      * A /Prev of 0 means that there is no previous section.
      *
      * @throws \Com\Tecnick\Pdf\Parser\Exception
