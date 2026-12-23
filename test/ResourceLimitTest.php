@@ -17,12 +17,42 @@ namespace Test;
 
 use Com\Tecnick\Pdf\Parser\Exception as PPException;
 use Com\Tecnick\Pdf\Parser\Parser;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * Tests for the limits on the work and the memory a document can ask for.
  */
 class ResourceLimitTest extends TestCase
 {
+    /**
+     * An object without "endobj" ends at the header of the next object.
+     *
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    #[DataProvider('getUnterminatedProvider')]
+    public function testObjectWithoutEndobjEndsAtTheNextHeader(string $body, string $type): void
+    {
+        $objects = (new Parser())->parse($this->buildOverlappingPdf(1000, $body, ''))[1];
+
+        $this->assertCount(1000, $objects);
+        foreach ($objects as $object) {
+            $this->assertCount(1, $object);
+            $this->assertSame($type, $object[0][0] ?? null);
+        }
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function getUnterminatedProvider(): array
+    {
+        return [
+            'number' => [" 7\n", 'numeric'],
+            'open array' => ["[7\n", '['],
+            'open dictionary' => ["<</Key 7\n", '<<'],
+        ];
+    }
+
     /**
      * @throws \Com\Tecnick\Pdf\Parser\Exception
      */
@@ -60,6 +90,25 @@ class ResourceLimitTest extends TestCase
         }
 
         return $this->appendXref($document, $offsets);
+    }
+
+    /**
+     * Build a document where no object but the last one is terminated.
+     *
+     * @param int    $count  Number of objects.
+     * @param string $prefix Content that follows each object header.
+     * @param string $tail   Content that follows the last object.
+     */
+    private function buildOverlappingPdf(int $count, string $prefix, string $tail): string
+    {
+        $document = "%PDF-1.7\n";
+        $offsets = [];
+        for ($num = 1; $num <= $count; ++$num) {
+            $offsets[$num] = \strlen($document);
+            $document .= $num . ' 0 obj' . $prefix;
+        }
+
+        return $this->appendXref($document . $tail . "\nendobj\n", $offsets);
     }
 
     /**

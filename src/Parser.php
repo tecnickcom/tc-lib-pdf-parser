@@ -401,7 +401,7 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
                 }
             }
 
-            if ($element[0] === 'endobj') {
+            if ($element[0] === 'endobj' || $element[0] === 'obj') {
                 // closing delimiter reached: consumed but not stored
                 break;
             }

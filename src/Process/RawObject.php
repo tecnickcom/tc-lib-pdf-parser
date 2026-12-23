@@ -327,8 +327,8 @@ abstract class RawObject
      * Collect the elements of an array or dictionary up to its closing delimiter.
      *
      * Neither the closing delimiter nor an unparsable token is stored. An array or a
-     * dictionary cannot span an indirect object, so "endobj" also ends the collection
-     * and is left unconsumed for the caller.
+     * dictionary cannot span an indirect object, so "endobj" and the header of another
+     * object also end the collection and are left unconsumed for the caller.
      *
      * @param int                        $offset  Offset to read from
      * @param array<int, RawObjectArray> $objval  Collected elements
@@ -350,7 +350,7 @@ abstract class RawObject
                 return;
             }
 
-            if ($element[0] === 'endobj') {
+            if ($element[0] === 'endobj' || $element[0] === 'obj') {
                 // the container is unterminated: give the keyword back to the caller
                 $offset = $oldoffset;
                 return;
