@@ -792,23 +792,25 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
     private function extractObjectsFromStream(string $decodedData, int $first, array $objNums, array $objOffsets): array
     {
         $result = [];
-        $n = \count($objNums);
-        $streamLen = \strlen($decodedData);
-        for ($idx = 0; $idx < $n; ++$idx) {
-            $start = $first + ($objOffsets[$idx] ?? 0);
-            $nextStart = $idx < ($n - 1) ? $first + ($objOffsets[$idx + 1] ?? 0) : $streamLen;
-            if ($start < 0 || $nextStart < $start || $start > $streamLen) {
+        $size = \strlen($decodedData) - $first;
+        // walk the bodies backwards: each one ends where the following one starts, so no
+        // byte belongs to more than one body whatever the order of the entries
+        \arsort($objOffsets);
+        $start = $size;
+        $miniObj = null;
+        foreach ($objOffsets as $idx => $offset) {
+            if ($offset < 0 || $offset >= $size) {
                 continue;
             }
 
-            $body = \trim(\substr($decodedData, $start, $nextStart - $start));
-            if ($body === '') {
-                continue;
+            if ($offset !== $start) {
+                $body = \trim(\substr($decodedData, $first + $offset, $start - $offset));
+                $miniObj = $body === '' ? null : $this->parseObjectBody($body);
+                $start = $offset;
             }
 
-            $miniObj = $this->parseObjectBody($body);
             $key = ($objNums[$idx] ?? 0) . '_0';
-            if ($key !== '0_0' && $miniObj !== null) {
+            if ($key !== '0_0' && $miniObj !== null && !isset($result[$key])) {
                 $result[$key] = $miniObj;
             }
         }

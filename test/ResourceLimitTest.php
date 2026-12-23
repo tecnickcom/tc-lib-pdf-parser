@@ -59,6 +59,54 @@ class ResourceLimitTest extends TestCase
     }
 
     /**
+     * The bodies of an object stream never overlap, whatever the order of the offsets.
+     *
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    public function testObjectStreamBodiesDoNotOverlap(): void
+    {
+        $entries = [
+            [10, '3'],
+            [11, '0'],
+            [12, '6'],
+            [13, '0'],
+            [14, '-4'],
+            [15, '9'],
+            [16, '99999999999999999999'],
+        ];
+        $objects = (new Parser())->parse($this->buildObjectStreamPdf($entries, '11 22 33 ', 10, 7))[1];
+
+        $values = [];
+        foreach ($objects as $ref => $object) {
+            if ($ref === '5_0') {
+                continue;
+            }
+
+            $this->assertCount(1, $object);
+            $values[$ref] = $object[0][1] ?? null;
+        }
+
+        $this->assertSame(['10_0' => '22', '11_0' => '11', '12_0' => '33', '13_0' => '11'], $values);
+    }
+
+    /**
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    public function testAlternatingObjectStreamOffsetsAreReadOnce(): void
+    {
+        $entries = [];
+        for ($idx = 0; $idx < 10_000; ++$idx) {
+            $entries[] = [0, ($idx % 2) === 0 ? '0' : '20000'];
+        }
+
+        $entries[] = [10, '0'];
+        $document = $this->buildObjectStreamPdf($entries, \str_repeat('0 ', 10_000) . 'null', 10, 1);
+        $objects = (new Parser(['max_memory' => self::MAX_MEMORY]))->parse($document)[1];
+
+        $this->assertCount(10_000, $objects['10_0'] ?? []);
+    }
+
+    /**
      * Only the pairs declared by /N are read from the header of an object stream.
      *
      * @throws \Com\Tecnick\Pdf\Parser\Exception
