@@ -147,7 +147,9 @@ abstract class Xref extends \Com\Tecnick\Pdf\Parser\Process\XrefStream
             $this->prevxref = null;
             $this->readXrefSection($offset, $xref);
             $offset = $this->prevxref;
-        } while ($offset !== null);
+
+            // a /Prev of 0 means that there is no previous section
+        } while ($offset !== null && $offset !== 0);
 
         // the newest section may be empty: only the whole chain has to hold entries
         if ($xref['xref'] === []) {

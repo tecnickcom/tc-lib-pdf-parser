@@ -59,6 +59,24 @@ class ResourceLimitTest extends TestCase
     }
 
     /**
+     * A /Prev of 0 means that there is no previous section.
+     *
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    public function testZeroPrevEndsTheXrefChain(): void
+    {
+        $table = \str_replace('/Root', '/Prev 0/Root', $this->buildPdf([1 => '42']));
+        $this->assertSame('42', (new Parser())->parse($table)[1]['1_0'][0][1] ?? null);
+
+        $stream = $this->buildXrefStreamPdf(
+            "%PDF-1.7\n1 0 obj 42 endobj\n",
+            \pack('CN', 1, 9),
+            '/Size 2/W[1 4 0]/Index[1 1]/Prev 0',
+        );
+        $this->assertSame('42', (new Parser())->parse($stream)[1]['1_0'][0][1] ?? null);
+    }
+
+    /**
      * A chain of sections shares one map of the entries.
      *
      * @throws \Com\Tecnick\Pdf\Parser\Exception
@@ -175,6 +193,32 @@ class ResourceLimitTest extends TestCase
             . 'trailer<</Size '
             . (\count($offsets) + 1)
             . "/Root 1 0 R>>\nstartxref\n"
+            . $startxref
+            . "\n%%EOF\n"
+        );
+    }
+
+    /**
+     * Append a cross-reference stream to a document.
+     *
+     * @param string $document Document content.
+     * @param string $rows     Row data.
+     * @param string $entries  Dictionary entries that describe the rows.
+     */
+    private function buildXrefStreamPdf(string $document, string $rows, string $entries): string
+    {
+        $startxref = \strlen($document);
+        $data = (string) \gzcompress($rows, 9);
+
+        return (
+            $document
+            . '900000 0 obj<</Type/XRef/Root 1 0 R'
+            . $entries
+            . '/Filter/FlateDecode/Length '
+            . \strlen($data)
+            . ">>stream\n"
+            . $data
+            . "\nendstream endobj\nstartxref\n"
             . $startxref
             . "\n%%EOF\n"
         );
