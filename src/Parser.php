@@ -373,7 +373,7 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
         do {
             $oldoffset = $offset;
 
-            $element = $this->getRawObject($offset);
+            $element = $this->getStreamByLength($prevElement, $offset) ?? $this->getRawObject($offset);
             $offset = $element[2];
             // capture the stream payload start before any nested tokenization can clobber it
             $streamDataStart = $this->streamDataStart;
@@ -428,6 +428,37 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
     }
 
     /**
+     * Read the stream that follows a dictionary using the declared /Length.
+     *
+     * @param RawObjectArray|null $dict   Element that precedes the offset.
+     * @param int                 $offset Offset at which the "stream" keyword is expected.
+     *
+     * @return RawObjectArray|null Stream object, or null when there is no stream at the offset
+     *                             or its /Length does not lead to the "endstream" keyword.
+     *
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    private function getStreamByLength(?array $dict, int $offset): ?array
+    {
+        if ($dict === null || $dict[0] !== '<<' || !\is_array($dict[1])) {
+            return null;
+        }
+
+        $offset += \strspn($this->pdfdata, "\x00\x09\x0a\x0c\x0d\x20", $offset);
+        $matches = [];
+        if (\preg_match('/\Gstream[\x20\x09]*+\r?\n/', $this->pdfdata, $matches, 0, $offset) !== 1) {
+            return null;
+        }
+
+        $dataStart = $offset + \strlen($matches[0] ?? '');
+        /** @var array<int, RawObjectArray> $sdic */
+        $sdic = $dict[1];
+        $slice = $this->sliceStream($this->getDeclaredLength($sdic), $dataStart);
+
+        return $slice === null ? null : ['stream', $slice['stream'], $slice['offset']];
+    }
+
+    /**
      * Re-slice a stream payload using the declared /Length when it disagrees with the
      * payload the tokenizer extracted up to the first "endstream" marker.
      *
@@ -448,11 +479,31 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
             return null;
         }
 
-        $pdfLen = \strlen($this->pdfdata);
-        $end = $dataStart + $length;
-        if ($dataStart < 0 || $end > $pdfLen) {
+        return $this->sliceStream($length, $dataStart);
+    }
+
+    /**
+     * Extract a stream payload of the declared length.
+     *
+     * @param int|null $length    Declared /Length, or null when it cannot be determined.
+     * @param int      $dataStart Offset where the stream payload starts.
+     *
+     * @return array{stream: string, offset: int}|null Payload and offset of the "endstream"
+     *                                                 keyword, or null when the keyword does
+     *                                                 not follow the payload.
+     */
+    private function sliceStream(?int $length, int $dataStart): ?array
+    {
+        if ($length === null || $length < 0) {
             return null;
         }
+
+        $pdfLen = \strlen($this->pdfdata);
+        if ($dataStart < 0 || $length > ($pdfLen - $dataStart)) {
+            return null;
+        }
+
+        $end = $dataStart + $length;
 
         // the declared length must be followed (after optional EOL) by the real "endstream"
         $tailStart = $end + \strspn($this->pdfdata, "\x00\x09\x0a\x0c\x0d\x20", $end);

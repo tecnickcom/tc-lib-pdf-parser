@@ -185,6 +185,45 @@ class ResourceLimitTest extends TestCase
     }
 
     /**
+     * The declared /Length bounds a stream whose "endstream" is not followed by a white space.
+     *
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    #[DataProvider('getStreamLengthProvider')]
+    public function testDeclaredLengthBoundsTheStream(string $data, string $length): void
+    {
+        $document = "%PDF-1.7\n";
+        $offsets = [];
+        for ($num = 1; $num <= 40; ++$num) {
+            $offsets[$num] = \strlen($document);
+            $document .= $num . ' 0 obj<</Length ' . $length . ">>stream\n" . $data . "\nendstreamendobj\n";
+        }
+
+        $offsets[41] = \strlen($document);
+        $document .= '41 0 obj ' . \strlen($data) . " endobj\n%" . \str_repeat('x', 100_000) . "\n";
+        $offsets[42] = \strlen($document);
+        $document .= "42 0 obj<</Length 1>>stream\nx\nendstream\nendobj\n";
+
+        $objects = (new Parser())->parse($this->appendXref($document, $offsets))[1];
+        for ($num = 1; $num <= 40; ++$num) {
+            $this->assertCount(3, $objects[$num . '_0'] ?? []);
+            $this->assertSame($data, $objects[$num . '_0'][1][1] ?? null);
+        }
+    }
+
+    /**
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function getStreamLengthProvider(): array
+    {
+        return [
+            'direct length' => [\str_repeat('a', 20_000), '20000'],
+            'indirect length' => [\str_repeat('a', 20_000), '41 0 R'],
+            'empty stream' => ['', '0'],
+        ];
+    }
+
+    /**
      * @throws \Com\Tecnick\Pdf\Parser\Exception
      */
     #[DataProvider('getFieldWidthProvider')]
