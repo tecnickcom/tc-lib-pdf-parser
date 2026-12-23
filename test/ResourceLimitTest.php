@@ -303,6 +303,42 @@ class ResourceLimitTest extends TestCase
     /**
      * @throws \Com\Tecnick\Pdf\Parser\Exception
      */
+    public function testFilterChainIsLimited(): void
+    {
+        $limit = \str_repeat('/ASCIIHexDecode', 32);
+        $build = fn(string $filters): string => $this->buildPdf([
+            1 => '<</Filter[' . $filters . "]>>stream\n>\nendstream",
+        ]);
+        $cfg = ['ignore_filter_errors' => true];
+        $this->assertCount(1, (new Parser($cfg))->parse($build($limit))[1]);
+
+        $this->expectException(PPLimitException::class);
+        $this->expectExceptionMessageContains('Maximum number of stream filters exceeded: 32');
+        (new Parser($cfg))->parse($build($limit . '/ASCIIHexDecode'));
+    }
+
+    /**
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    public function testDecodeParmsListIsLimited(): void
+    {
+        $dict = '';
+        for ($idx = 0; $idx < 1000; ++$idx) {
+            $dict .= '/K' . $idx . ' 0';
+        }
+
+        $document = $this->buildPdf([
+            1 => '<<' . $dict . '>>',
+            2 => '<</DecodeParms[' . \str_repeat('1 0 R ', 2000) . "]>>stream\nx\nendstream",
+        ]);
+        $objects = (new Parser(['max_memory' => self::MAX_MEMORY]))->parse($document)[1];
+
+        $this->assertSame(['x', []], $objects['2_0'][1][3] ?? null);
+    }
+
+    /**
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
     public function testStartxrefWithoutOffsetIsRejected(): void
     {
         $this->expectException(PPException::class);

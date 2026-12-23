@@ -51,6 +51,11 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
     protected const int MAX_RESOLUTION_DEPTH = 64;
 
     /**
+     * Maximum number of filters applied to a stream.
+     */
+    protected const int MAX_FILTERS = 32;
+
+    /**
      * Header of an indirect object, anchored at the offset the match starts from.
      *
      * The object number, the generation number and the "obj" keyword are separated by
@@ -1033,6 +1038,10 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
             }
         }
 
+        if (\count($filters) > static::MAX_FILTERS) {
+            throw new PPLimitException('Maximum number of stream filters exceeded: ' . static::MAX_FILTERS);
+        }
+
         return $this->getDecodedStream($filters, $stream, $params);
     }
 
@@ -1155,7 +1164,7 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
     private function buildDecodeParmsList(array $parmarr): array
     {
         $params = [];
-        foreach ($parmarr as $parm) {
+        foreach (\array_slice($parmarr, 0, static::MAX_FILTERS) as $parm) {
             // resolve indirect references
             $parmval = $this->getObjectVal($parm);
             $params[] = $parmval[0] === '<<' && \is_array($parmval[1]) ? $this->buildDecodeParms($parmval[1]) : [];
