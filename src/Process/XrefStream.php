@@ -49,6 +49,12 @@ use Com\Tecnick\Pdf\Parser\Exception as PPException;
 abstract class XrefStream extends \Com\Tecnick\Pdf\Parser\Process\RawObject
 {
     /**
+     * Maximum number of cross-reference stream rows in a document, equal to the maximum
+     * number of indirect objects (PDF 32000-1 Annex C).
+     */
+    protected const int MAX_XREF_ROWS = 8_388_607;
+
+    /**
      * Object numbers already decided by a newer section of the /Prev chain,
      * used as a set keyed by object number.
      *
@@ -298,6 +304,10 @@ abstract class XrefStream extends \Com\Tecnick\Pdf\Parser\Process\RawObject
             $count = $this->tokenToInt($countToken[1]);
             if ($startObj < 0 || $count < 0) {
                 throw new PPException('Invalid xref stream Index array: values must be non-negative');
+            }
+
+            if ($count > static::MAX_XREF_ROWS || $startObj > (PHP_INT_MAX - $count)) {
+                throw new PPException('Invalid xref stream Index array: values out of range');
             }
 
             $sections[] = [$startObj, $count];

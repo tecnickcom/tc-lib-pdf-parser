@@ -130,6 +130,22 @@ class ResourceLimitTest extends TestCase
     }
 
     /**
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    public function testXrefStreamIndexBeyondTheIntegerRangeIsRejected(): void
+    {
+        $document = $this->buildXrefStreamPdf(
+            "%PDF-1.7\n",
+            \str_repeat("\x01", 4096),
+            '/Size 2/W[0 1 0]/Index[9223372036854775807 4096]',
+        );
+
+        $this->expectException(PPException::class);
+        $this->expectExceptionMessageContains('Invalid xref stream Index array: values out of range');
+        (new Parser())->parse($document);
+    }
+
+    /**
      * A /Prev of 0 means that there is no previous section.
      *
      * @throws \Com\Tecnick\Pdf\Parser\Exception

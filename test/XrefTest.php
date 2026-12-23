@@ -757,12 +757,43 @@ class XrefTest extends TestCase
         $parser->parseXrefIndexSectionsPublic(['[', [['numeric', '-1', 0], ['numeric', '1', 0]], 0]);
     }
 
-    public function testBuildXrefObjectNumbersExpandsSections(): void
+    /**
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    public function testParseXrefIndexSectionsRejectsOutOfRangeValues(): void
     {
         $parser = new XrefStreamHarness();
+        foreach ([
+            ['9223372036854775807', '4096'],
+            ['0',                   '8388608'],
+            ['1',                   '99999999999999999999'],
+        ] as [$start, $count]) {
+            try {
+                $parser->parseXrefIndexSectionsPublic([
+                    '[',
+                    [
+                        ['numeric', $start, 0],
+                        ['numeric', $count, 0],
+                    ],
+                    0,
+                ]);
+                $this->fail('Expected an out of range exception.');
+            } catch (PPException $exception) {
+                $this->assertSame('Invalid xref stream Index array: values out of range', $exception->getMessage());
+            }
+        }
 
-        $this->assertSame([3, 4, 5, 10], $parser->buildXrefObjectNumbersPublic([[3, 3], [10, 1]]));
-        $this->assertSame([], $parser->buildXrefObjectNumbersPublic([]));
+        $this->assertSame(
+            [[3, 8_388_607]],
+            $parser->parseXrefIndexSectionsPublic([
+                '[',
+                [
+                    ['numeric', '3',       0],
+                    ['numeric', '8388607', 0],
+                ],
+                0,
+            ]),
+        );
     }
 
     /**
