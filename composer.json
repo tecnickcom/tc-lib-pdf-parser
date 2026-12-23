@@ -26,14 +26,14 @@
   "require": {
     "php": "^8.3",
     "ext-pcre": "*",
-    "tecnickcom/tc-lib-pdf-filter": "~2.12.1"
+    "tecnickcom/tc-lib-pdf-filter": "~2.12.2"
   },
   "minimum-stability": "stable",
   "prefer-stable": true,
   "require-dev": {
-    "carthage-software/mago": "1.68.0",
+    "carthage-software/mago": "1.69.0",
     "pdepend/pdepend": "~3.1.0",
-    "phpunit/phpunit": "~12.5.50 || ~13.5.4"
+    "phpunit/phpunit": "~12.5.50 || ~13.5.5"
   },
   "autoload": {
     "psr-4": {
