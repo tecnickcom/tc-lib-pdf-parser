@@ -318,6 +318,21 @@ class ResourceLimitTest extends TestCase
     }
 
     /**
+     * Only the first occurrence of a stream dictionary key is used.
+     *
+     * @throws \Com\Tecnick\Pdf\Parser\Exception
+     */
+    public function testRepeatedStreamDictionaryKeysAreIgnored(): void
+    {
+        $document = $this->buildPdf([
+            1 => '[' . \str_repeat('/ASCIIHexDecode', 30) . ']',
+            2 => '<</Filter/ASCIIHexDecode' . \str_repeat('/Filter 1 0 R', 1000) . ">>stream\n4142>\nendstream",
+        ]);
+
+        $this->assertSame(['AB', []], (new Parser())->parse($document)[1]['2_0'][1][3] ?? null);
+    }
+
+    /**
      * @throws \Com\Tecnick\Pdf\Parser\Exception
      */
     public function testDecodeParmsListIsLimited(): void

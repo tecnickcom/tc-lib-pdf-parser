@@ -1021,12 +1021,14 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
         // a dictionary is a flat list of key/value pairs: only even positions are keys,
         // otherwise a value that happens to be the name /Length is taken for a key
         $count = \count($sdic);
+        $seen = [];
         for ($key = 0; $key < $count; $key += 2) {
             $val = $sdic[$key] ?? null;
-            if (!\is_array($val) || $val[0] !== '/' || !\is_string($val[1])) {
+            if (!\is_array($val) || $val[0] !== '/' || !\is_string($val[1]) || isset($seen[$val[1]])) {
                 continue;
             }
 
+            $seen[$val[1]] = true;
             $nextSdic = $sdic[$key + 1] ?? null;
             if ($val[1] === 'Length' && \is_array($nextSdic)) {
                 // get declared stream length
