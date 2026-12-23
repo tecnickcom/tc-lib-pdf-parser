@@ -114,6 +114,14 @@ abstract class RawObject
     protected int $streamDataStart = -1;
 
     /**
+     * Last search for the "endstream" keyword: offset it started from and offset of the
+     * keyword, or -1 when there is none.
+     *
+     * @var array{0: int, 1: int}|null
+     */
+    protected ?array $endstreamMemo = null;
+
+    /**
      * Array of PDF objects.
      *
      * @var array<string, array<int, RawObjectArray>>
@@ -480,19 +488,10 @@ abstract class RawObject
                 $offset += \strlen($matches[0]);
                 // record where the stream payload starts (used for length-aware extraction)
                 $this->streamDataStart = $offset;
-                if (
-                    \preg_match(
-                        '/([Ee][Nn][Dd][Ss][Tt][Rr][Ee][Aa][Mm])[\x09\x0a\x0c\x0d\x20]/sU',
-                        $this->pdfdata,
-                        $matches,
-                        PREG_OFFSET_CAPTURE,
-                        $offset,
-                    ) === 1
-                    && ($matches[0] ?? null) !== null
-                    && ($matches[1] ?? null) !== null
-                ) {
-                    $objval = \substr($this->pdfdata, $offset, (int) $matches[0][1] - $offset);
-                    $offset = (int) $matches[1][1];
+                $end = $this->findEndstream($offset);
+                if ($end >= 0) {
+                    $objval = \substr($this->pdfdata, $offset, $end - $offset);
+                    $offset = $end;
                 }
             }
 
@@ -505,6 +504,37 @@ abstract class RawObject
         }
 
         return $status;
+    }
+
+    /**
+     * Return the offset of the first "endstream" keyword at or after the given offset.
+     *
+     * The result is reused for every offset between the start of the search and the keyword.
+     *
+     * @param int $offset Offset to search from.
+     *
+     * @return int Offset of the keyword, or -1 when there is none.
+     */
+    protected function findEndstream(int $offset): int
+    {
+        if ($this->endstreamMemo !== null) {
+            [$from, $pos] = $this->endstreamMemo;
+            if ($from <= $offset && ($pos < 0 || $offset <= $pos)) {
+                return $pos;
+            }
+        }
+
+        $matches = [];
+        $found = \preg_match(
+            '/[Ee][Nn][Dd][Ss][Tt][Rr][Ee][Aa][Mm][\x09\x0a\x0c\x0d\x20]/',
+            $this->pdfdata,
+            $matches,
+            PREG_OFFSET_CAPTURE,
+            $offset,
+        );
+        $pos = $found === 1 ? (int) ($matches[0][1] ?? -1) : -1;
+        $this->endstreamMemo = [$offset, $pos];
+        return $pos;
     }
 
     /**

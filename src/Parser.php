@@ -243,6 +243,7 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
         $this->limitEvents = [];
         $this->nesting = 0;
         $this->streamDataStart = -1;
+        $this->endstreamMemo = null;
         $this->objects = [];
         $this->xref = self::XREF_EMPTY;
     }
