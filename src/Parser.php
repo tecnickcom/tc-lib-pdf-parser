@@ -189,16 +189,7 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
 
         // get PDF content string
         $this->pdfdata = \substr($data, $trimpos);
-        // reset per-document state so the same instance can be reused for multiple parses
-        $this->mrkoff = [];
-        $this->xrefdone = [];
-        $this->objstmCache = [];
-        $this->resolving = [];
-        $this->limitEvents = [];
-        $this->nesting = 0;
-        $this->streamDataStart = -1;
-        $this->objects = [];
-        $this->xref = self::XREF_EMPTY;
+        $this->resetState();
 
         try {
             // get xref and trailer data
@@ -238,6 +229,22 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
         }
 
         return [$this->xref, $this->objects];
+    }
+
+    /**
+     * Reset the per-document state, so the same instance can be reused for multiple parses.
+     */
+    private function resetState(): void
+    {
+        $this->mrkoff = [];
+        $this->xrefdone = [];
+        $this->objstmCache = [];
+        $this->resolving = [];
+        $this->limitEvents = [];
+        $this->nesting = 0;
+        $this->streamDataStart = -1;
+        $this->objects = [];
+        $this->xref = self::XREF_EMPTY;
     }
 
     /**
@@ -963,15 +970,7 @@ class Parser extends \Com\Tecnick\Pdf\Parser\Process\Xref
      */
     protected function parseStandaloneObject(string $body): array
     {
-        $this->mrkoff = [];
-        $this->xrefdone = [];
-        $this->objstmCache = [];
-        $this->resolving = [];
-        $this->limitEvents = [];
-        $this->nesting = 0;
-        $this->streamDataStart = -1;
-        $this->objects = [];
-        $this->xref = self::XREF_EMPTY;
+        $this->resetState();
         $this->pdfdata = $body;
 
         try {
